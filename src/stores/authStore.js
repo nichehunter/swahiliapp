@@ -14,10 +14,6 @@ export const useAuthStore = create(
     (set) => ({
       ...initialState,
 
-      // =====================================================
-      // HYDRATION
-      // =====================================================
-
       hasHydrated: false,
 
       setHasHydrated: (hasHydrated) =>
@@ -25,28 +21,16 @@ export const useAuthStore = create(
           hasHydrated,
         }),
 
-      // =====================================================
-      // SET AUTHENTICATION DATA
-      // =====================================================
-
       setAuth: ({ user = null }) =>
         set({
           user,
           isAuthenticated: true,
         }),
 
-      // =====================================================
-      // SET USER
-      // =====================================================
-
       setUser: (user) =>
         set({
           user,
         }),
-
-      // =====================================================
-      // LOGOUT
-      // =====================================================
 
       logout: () =>
         set({
@@ -62,10 +46,6 @@ export const useAuthStore = create(
 
         isAuthenticated: state.isAuthenticated,
       }),
-
-      // =====================================================
-      // KNOW WHEN PERSISTED DATA HAS BEEN LOADED
-      // =====================================================
 
       onRehydrateStorage: () => {
         return (state, error) => {

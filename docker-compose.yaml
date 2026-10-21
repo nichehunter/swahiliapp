@@ -12,8 +12,8 @@ services:
         NEXT_PUBLIC_CORE_API_URL: ${NEXT_PUBLIC_CORE_API_URL}
         NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID}
     restart: unless-stopped
-    ports:
-      - "8083:8083"
+    expose:
+      - "8083"
     environment:
       NODE_ENV: production
       PORT: 8083
