@@ -28,6 +28,7 @@ import {
   LinkOutlined,
 } from "@ant-design/icons";
 import { Image, Skeleton, Modal, message, Input, Button, Rate } from "antd";
+import "@/styles/map/detailscard.css";
 
 import {
   loadEventDetail,
@@ -204,6 +205,8 @@ export default function PlaceDetailsCard({
   setLoadingDetails,
   loadingDetails,
   setAuthModalOpen,
+  onRequestDirections,
+  currentLocation,
 }) {
   const [activeTab, setActiveTab] = useState("overview");
   const [data, setData] = useState(null);
@@ -268,6 +271,7 @@ export default function PlaceDetailsCard({
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, place, index]);
 
   useEffect(() => {
@@ -450,6 +454,8 @@ export default function PlaceDetailsCard({
           <ErrorDetails onClose={onClose} />
         ) : (
           <LoadedDetails
+            onRequestDirections={onRequestDirections}
+            currentLocation={currentLocation}
             data={data}
             activeTab={activeTab}
             setActiveTab={setActiveTab}
@@ -583,6 +589,8 @@ function ErrorDetails({ onClose }) {
 ========================================================= */
 
 function LoadedDetails({
+  onRequestDirections,
+  currentLocation,
   data,
   activeTab,
   setActiveTab,
@@ -758,37 +766,45 @@ function LoadedDetails({
             STATS
         ===================================================== */}
 
-        <div className="sw-place-details-stats">
-          <div className="sw-place-stat rating">
-            <StarFilled />
+        <div className="sw-place-stats-directions-row">
+          <div className="sw-place-details-stats">
+            <div className="sw-place-stat rating">
+              <StarFilled />
 
-            <strong>{rating.toFixed(1)}</strong>
+              <strong>{rating.toFixed(1)}</strong>
 
-            <span>{formatNumber(reviewCount)}</span>
+              <span>{formatNumber(reviewCount)}</span>
+            </div>
+
+            <div className="sw-place-stat">
+              <EyeOutlined />
+              <span>{formatNumber(statistics.view_count)}</span>
+            </div>
+
+            <div className={`sw-place-stat ${isLiked ? "active-like" : ""}`}>
+              {isLiked ? <HeartFilled /> : <HeartOutlined />}
+
+              <span>{formatNumber(statistics.like_count)}</span>
+            </div>
+
+            <div
+              className={`sw-place-stat ${isBookmarked ? "active-bookmark" : ""}`}
+            >
+              {isBookmarked ? (
+                <i className="bi bi-bookmark-fill" />
+              ) : (
+                <i className="bi bi-bookmark" />
+              )}
+
+              <span>{formatNumber(statistics.bookmark_count)}</span>
+            </div>
           </div>
-
-          <div className="sw-place-stat">
-            <EyeOutlined />
-            <span>{formatNumber(statistics.view_count)}</span>
-          </div>
-
-          <div className={`sw-place-stat ${isLiked ? "active-like" : ""}`}>
-            {isLiked ? <HeartFilled /> : <HeartOutlined />}
-
-            <span>{formatNumber(statistics.like_count)}</span>
-          </div>
-
-          <div
-            className={`sw-place-stat ${isBookmarked ? "active-bookmark" : ""}`}
-          >
-            {isBookmarked ? (
-              <i className="bi bi-bookmark-fill" />
-            ) : (
-              <i className="bi bi-bookmark" />
-            )}
-
-            <span>{formatNumber(statistics.bookmark_count)}</span>
-          </div>
+          <EventDirections
+            onRequestDirections={onRequestDirections}
+            currentLocation={currentLocation}
+            key={data.slug || `${data.latitude},${data.longitude}`}
+            data={data}
+          />
         </div>
       </div>
 
@@ -1405,6 +1421,107 @@ function ReviewSection({
             </Button>
           </div>
         </div>
+      </Modal>
+    </>
+  );
+}
+
+const DIRECTION_MODES = [
+  { value: "auto", label: "Car", icon: "bi-car-front" },
+  { value: "pedestrian", label: "Walk", icon: "bi-person-walking" },
+  { value: "bicycle", label: "Bicycle", icon: "bi-bicycle" },
+];
+
+function EventDirections({ data, currentLocation, onRequestDirections }) {
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState("auto");
+  const [loading, setLoading] = useState(false);
+  const latitude = Number(data.latitude);
+  const longitude = Number(data.longitude);
+  const valid =
+    [data.latitude, data.longitude].every(
+      (v) => v != null && String(v).trim() !== "",
+    ) &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    Math.abs(latitude) <= 90 &&
+    Math.abs(longitude) <= 180;
+  const submit = async () => {
+    setLoading(true);
+    try {
+      await onRequestDirections({
+        destination: [latitude, longitude],
+        title: data.title,
+        mode,
+      });
+      setOpen(false);
+    } catch (error) {
+      message.error(error.message || "Unable to calculate route");
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className="sw-event-directions-button"
+        disabled={!valid || !onRequestDirections}
+        onClick={() => setOpen(true)}
+      >
+        <i className="bi bi-sign-turn-right" /> Directions
+      </button>
+      <Modal
+        open={open}
+        onCancel={() => !loading && setOpen(false)}
+        footer={null}
+        centered
+        title="Get directions"
+        width={360}
+        mask={{ closable: !loading }}
+      >
+        <div className="sw-directions-point">
+          <i className="bi bi-crosshair" />
+          <div>
+            <strong>Your current location</strong>
+            <small>
+              {currentLocation
+                ? "Location detected"
+                : "Location permission required"}
+            </small>
+          </div>
+        </div>
+        <div className="sw-directions-point">
+          <EnvironmentOutlined />
+          <div>
+            <strong>{data.title || "Event location"}</strong>
+            <small>{data.address || `${latitude}, ${longitude}`}</small>
+          </div>
+        </div>
+        <div className="sw-directions-modes">
+          {DIRECTION_MODES.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              disabled={loading}
+              aria-pressed={mode === item.value}
+              className={`sw-directions-mode ${mode === item.value ? "active" : ""}`}
+              onClick={() => setMode(item.value)}
+            >
+              <i className={`bi ${item.icon}`} />
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+        <Button
+          block
+          type="primary"
+          loading={loading}
+          disabled={!valid}
+          onClick={submit}
+        >
+          Show route on map
+        </Button>
       </Modal>
     </>
   );

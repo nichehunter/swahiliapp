@@ -1,6 +1,7 @@
+/* eslint-disable react-hooks/exhaustive-deps */
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/authStore";
@@ -13,6 +14,11 @@ import "@/styles/navigation/navigate.css";
 import "@/styles/map/map.css";
 import "@/styles/map/card.css";
 import "@/styles/map/galary.css";
+import "@/styles/map/directions.css";
+import {
+  requestRoute,
+  getRoutingLocation,
+} from "@/services/gateway/routingService";
 
 import { loadDictionaryParent } from "@/services/config/dictinaryService";
 import {
@@ -55,6 +61,44 @@ export default function MapExperience({
   );
 
   const [currentLocation, setCurrentLocation] = useState(null);
+  const [route, setRoute] = useState(null);
+  const [routeLoading, setRouteLoading] = useState(false);
+  const routeRequest = useRef(null);
+  useEffect(() => () => routeRequest.current?.abort(), []);
+
+  const handleClearRoute = () => {
+    routeRequest.current?.abort();
+    routeRequest.current = null;
+    setRoute(null);
+    setRouteLoading(false);
+  };
+
+  const handleRequestDirections = async ({ destination, title, mode }) => {
+    routeRequest.current?.abort();
+    const controller = new AbortController();
+    routeRequest.current = controller;
+    setRouteLoading(true);
+    try {
+      const origin = currentLocation || (await getRoutingLocation());
+      if (controller.signal.aborted) return;
+      setCurrentLocation(origin);
+      const result = await requestRoute({
+        origin,
+        destination,
+        mode,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      setRoute({ ...result, origin, destination, title, mode });
+      setSelectedPlace(null);
+      setHoveredPlace(null);
+      setCategoryDrawerOpen(false);
+      setNavigationDrawerOpen(false);
+      setMarkerMove(false);
+    } finally {
+      if (routeRequest.current === controller) setRouteLoading(false);
+    }
+  };
 
   const [mapCenter, setMapCenter] = useState(DAR_ES_SALAAM);
 
@@ -301,7 +345,6 @@ export default function MapExperience({
 
     fetchLocations();
   }, [mapViewport, index, drawerCategory, subcategoryId, sharedModeActive]);
-
 
   useEffect(() => {
     const fetchSubCategories = async () => {
@@ -638,11 +681,15 @@ export default function MapExperience({
   const showMapLoading =
     sharedEventLoading ||
     mapInitializing ||
-    (locationsLoading && !loadingDetails && !sharedModeActive);
+    (locationsLoading && !loadingDetails && !sharedModeActive && !route);
 
   return (
     <div className="sw-map-page">
       <SwahiliExpiMap
+        route={route}
+        onClearRoute={handleClearRoute}
+        routeLoading={routeLoading}
+        onRequestDirections={handleRequestDirections}
         center={mapCenter}
         currentLocation={currentLocation}
         activeCategory={activeCategory}
@@ -761,6 +808,8 @@ export default function MapExperience({
       />
 
       <PlaceDetailsCard
+        currentLocation={currentLocation}
+        onRequestDirections={handleRequestDirections}
         place={selectedPlace}
         open={!!selectedPlace}
         categoryDrawerOpen={categoryDrawerOpen}

@@ -1,0 +1,160 @@
+/* Directions: append alongside existing place details styles. */
+.sw-place-stats-directions-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sw-place-stats-directions-row .sw-place-details-stats {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  width: auto;
+}
+.sw-event-directions-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-left: auto;
+  flex-shrink: 0;
+  border: 1px solid #ffd5b0;
+  border-radius: 6px;
+  background: #fff4e8;
+  color: #b85300;
+  padding: 4px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  min-height: 26px;
+}
+.sw-event-directions-button:hover:not(:disabled) {
+  background: #ffe5cc;
+}
+.sw-event-directions-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.sw-directions-point {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+}
+.sw-directions-point > i,
+.sw-directions-point > .anticon {
+  color: #ff7a00;
+  font-size: 19px;
+}
+.sw-directions-point > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.sw-directions-point strong {
+  font-size: 13px;
+}
+.sw-directions-point small,
+.sw-directions-note {
+  color: #777;
+  font-size: 11px;
+}
+.sw-directions-label {
+  font-size: 12px;
+  font-weight: 600;
+  margin: 14px 0 8px;
+}
+.sw-directions-modes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.sw-directions-mode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 3px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.sw-directions-mode i {
+  font-size: 20px;
+}
+.sw-directions-mode.active {
+  border-color: #ff7a00;
+  background: #fff4e8;
+  color: #b85300;
+}
+.sw-event-directions-modal .sw-directions-open.ant-btn {
+  background: #ff7a00;
+  border-color: #ff7a00;
+  color: #0b1736;
+  font-weight: 600;
+}
+.sw-directions-note {
+  display: block;
+  text-align: center;
+  margin-top: 8px;
+}
+.sw-directions-error {
+  color: #986000;
+  font-size: 11px;
+}
+.sw-event-directions-button:focus-visible,
+.sw-directions-mode:focus-visible {
+  outline: 2px solid #ff7a00;
+  outline-offset: 2px;
+}
+.sw-directions-modes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 12px;
+}
+.sw-map-container {
+  position: relative;
+}
+.sw-route-summary {
+  position: absolute;
+  z-index: 1000;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(340px, calc(100% - 32px));
+  background: #fff;
+  color: #0b1736;
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: 0 4px 24px #0003;
+}
+.sw-route-heading,
+.sw-route-metrics {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.sw-route-heading button {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 5px;
+}
+.sw-route-metrics strong {
+  color: #ff7a00;
+  font-size: 20px;
+}
