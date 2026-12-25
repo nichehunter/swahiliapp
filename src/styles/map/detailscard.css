@@ -5,23 +5,40 @@
   justify-content: space-between;
   gap: 6px;
   flex-wrap: wrap;
+
+  width: 100%;
+  box-sizing: border-box;
+
+  border-top: 1px solid #e5e7eb;
+  margin-top: 10px;
+  padding-top: 12px;
+  padding-bottom: 4px;
 }
+
 .sw-place-stats-directions-row .sw-place-details-stats {
   display: flex;
   align-items: center;
   flex: 1 1 auto;
   flex-wrap: wrap;
   gap: 8px;
+
   margin: 0;
   padding: 0;
   width: auto;
+
+  border-top: none;
 }
+
 .sw-event-directions-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
+
   margin-left: auto;
+  margin-top: 0;
+  margin-bottom: 0;
+
   flex-shrink: 0;
   border: 1px solid #ffd5b0;
   border-radius: 6px;

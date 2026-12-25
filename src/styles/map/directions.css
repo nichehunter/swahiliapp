@@ -1,4 +1,16 @@
-/* Directions: append alongside existing place details styles. */
+/* =========================================================
+   MAP LAYER ISOLATION
+========================================================= */
+
+.sw-map-container .leaflet-container {
+  z-index: 0;
+  isolation: isolate;
+}
+
+/* =========================================================
+   STATISTICS AND DIRECTIONS ROW
+========================================================= */
+
 .sw-place-stats-directions-row {
   display: flex;
   align-items: center;
@@ -6,6 +18,7 @@
   gap: 6px;
   flex-wrap: wrap;
 }
+
 .sw-place-stats-directions-row .sw-place-details-stats {
   display: flex;
   align-items: center;
@@ -16,145 +29,402 @@
   padding: 0;
   width: auto;
 }
+
+/* =========================================================
+   SMALL DIRECTIONS BUTTON
+========================================================= */
+
 .sw-event-directions-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
   margin-left: auto;
   flex-shrink: 0;
+
   border: 1px solid #ffd5b0;
   border-radius: 6px;
   background: #fff4e8;
-  color: #b85300;
-  padding: 4px 7px;
+  color: #ff7a00;
+
+  padding: 4px 8px;
+  min-height: 26px;
+
   font-size: 11px;
   font-weight: 600;
-  cursor: pointer;
   white-space: nowrap;
-  min-height: 26px;
+
+  cursor: pointer;
+  transition: all 0.2s ease;
 }
+
+.sw-event-directions-button i {
+  font-size: 12px;
+}
+
 .sw-event-directions-button:hover:not(:disabled) {
-  background: #ffe5cc;
+  background: #ff7a00;
+  border-color: #ff7a00;
+  color: #ffffff;
 }
+
 .sw-event-directions-button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* =========================================================
+   ORIGIN AND DESTINATION
+========================================================= */
+
 .sw-directions-point {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 9px 0;
 }
+
 .sw-directions-point > i,
 .sw-directions-point > .anticon {
   color: #ff7a00;
   font-size: 19px;
+  flex-shrink: 0;
 }
+
 .sw-directions-point > div {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   overflow-wrap: anywhere;
 }
+
 .sw-directions-point strong {
   font-size: 13px;
+  font-weight: 600;
+  color: #0b1736;
 }
-.sw-directions-point small,
-.sw-directions-note {
-  color: #777;
+
+.sw-directions-point small {
+  color: #8c8c8c;
   font-size: 11px;
 }
+
+/* =========================================================
+   TRANSPORTATION LABEL
+========================================================= */
+
 .sw-directions-label {
   font-size: 12px;
   font-weight: 600;
+  color: #0b1736;
   margin: 14px 0 8px;
 }
+
+/* =========================================================
+   TRANSPORTATION MODES
+========================================================= */
+
 .sw-directions-modes {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
 }
+
 .sw-directions-mode {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 10px 3px;
-  border: 1px solid #ddd;
+
+  padding: 10px 4px;
+
+  border: 1px solid #e5e7eb;
   border-radius: 8px;
-  background: transparent;
-  color: inherit;
+  background: #ffffff;
+  color: #64748b;
+
   font-size: 11px;
+  font-weight: 500;
+
   cursor: pointer;
+  transition: all 0.2s ease;
 }
+
 .sw-directions-mode i {
   font-size: 20px;
+  line-height: 1;
 }
+
+.sw-directions-mode:hover:not(:disabled) {
+  border-color: #ff7a00;
+  background: #fff8f1;
+  color: #ff7a00;
+}
+
 .sw-directions-mode.active {
   border-color: #ff7a00;
   background: #fff4e8;
-  color: #b85300;
+  color: #ff7a00;
+  font-weight: 600;
 }
+
+.sw-directions-mode:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* =========================================================
+   DIRECTIONS MODAL
+========================================================= */
+
 .sw-event-directions-modal .sw-directions-open.ant-btn {
   background: #ff7a00;
   border-color: #ff7a00;
-  color: #0b1736;
+  color: #ffffff;
   font-weight: 600;
+  border-radius: 8px;
 }
+
+.sw-event-directions-modal .sw-directions-open.ant-btn:hover:not(:disabled) {
+  background: #e66e00;
+  border-color: #e66e00;
+  color: #ffffff;
+}
+
 .sw-directions-note {
   display: block;
   text-align: center;
   margin-top: 8px;
-}
-.sw-directions-error {
-  color: #986000;
+  color: #8c8c8c;
   font-size: 11px;
+  line-height: 1.5;
 }
-.sw-event-directions-button:focus-visible,
-.sw-directions-mode:focus-visible {
-  outline: 2px solid #ff7a00;
-  outline-offset: 2px;
+
+.sw-directions-error {
+  display: block;
+  color: #dc2626;
+  font-size: 11px;
+  line-height: 1.5;
+  margin-top: 8px;
 }
-.sw-directions-modes {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-bottom: 12px;
-}
-.sw-map-container {
-  position: relative;
-}
+
+/* =========================================================
+   MAP ROUTE SUMMARY
+
+   Do not override the existing map container position.
+   Keep this panel below the application navigation header.
+========================================================= */
+
 .sw-route-summary {
   position: absolute;
-  z-index: 1000;
-  bottom: 28px;
+
   left: 50%;
+  bottom: 28px;
   transform: translateX(-50%);
+
+  z-index: 10;
+
   width: min(340px, calc(100% - 32px));
-  background: #fff;
+  box-sizing: border-box;
+
+  background: #ffffff;
   color: #0b1736;
+
+  border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 12px;
+
   padding: 14px;
-  box-shadow: 0 4px 24px #0003;
+
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.08),
+    0 8px 24px rgba(0, 0, 0, 0.08);
+
+  pointer-events: auto;
 }
-.sw-route-heading,
+
+/* =========================================================
+   ROUTE SUMMARY HEADER
+========================================================= */
+
+.sw-route-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  margin-bottom: 12px;
+}
+
+.sw-route-heading strong {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0b1736;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sw-route-heading button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+
+  border: 0;
+  border-radius: 50%;
+  background: #f3f4f6;
+  color: #64748b;
+
+  padding: 0;
+  cursor: pointer;
+
+  transition: all 0.2s ease;
+}
+
+.sw-route-heading button:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.sw-route-heading button i {
+  font-size: 11px;
+}
+
+/* =========================================================
+   ROUTE SUMMARY TRANSPORTATION MODES
+========================================================= */
+
+.sw-route-summary .sw-directions-modes {
+  margin-bottom: 12px;
+}
+
+.sw-route-summary .sw-directions-mode {
+  padding: 9px 4px;
+  font-size: 11px;
+}
+
+.sw-route-summary .sw-directions-mode i {
+  font-size: 18px;
+}
+
+/* =========================================================
+   DISTANCE AND ESTIMATED DURATION
+========================================================= */
+
 .sw-route-metrics {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 10px;
+
+  padding: 10px 12px;
+
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+  border-radius: 8px;
+
+  color: #64748b;
+  font-size: 12px;
 }
-.sw-route-heading button {
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  padding: 5px;
-}
+
 .sw-route-metrics strong {
   color: #ff7a00;
   font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.sw-route-metrics span {
+  color: #475569;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* =========================================================
+   ROUTING ERROR
+========================================================= */
+
+.sw-route-summary small[role="alert"] {
+  display: block;
+  padding: 8px 10px;
+  margin-top: 10px;
+
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+
+  background: #fef2f2;
+  color: #dc2626;
+
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* =========================================================
+   KEYBOARD ACCESSIBILITY
+========================================================= */
+
+.sw-event-directions-button:focus-visible,
+.sw-directions-mode:focus-visible,
+.sw-route-heading button:focus-visible {
+  outline: 2px solid #ff7a00;
+  outline-offset: 2px;
+}
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 768px) {
+  .sw-route-summary {
+    bottom: 20px;
+    width: min(320px, calc(100% - 24px));
+    padding: 12px;
+  }
+
+  .sw-route-heading strong {
+    font-size: 12px;
+  }
+
+  .sw-route-metrics strong {
+    font-size: 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .sw-place-stats-directions-row {
+    gap: 5px;
+  }
+
+  .sw-place-stats-directions-row .sw-place-details-stats {
+    gap: 6px;
+  }
+
+  .sw-event-directions-button {
+    font-size: 10px;
+    padding: 4px 6px;
+  }
+
+  .sw-route-summary {
+    bottom: 16px;
+    width: calc(100% - 24px);
+    max-width: 340px;
+    padding: 10px;
+    border-radius: 10px;
+  }
+
+  .sw-directions-mode {
+    padding: 8px 3px;
+  }
+
+  .sw-route-summary .sw-directions-mode i {
+    font-size: 17px;
+  }
 }
