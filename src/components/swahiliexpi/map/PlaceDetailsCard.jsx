@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CloseOutlined,
   EyeOutlined,
@@ -1433,7 +1433,8 @@ const DIRECTION_MODES = [
 ];
 
 function EventDirections({ data, currentLocation, onRequestDirections }) {
-  const [open, setOpen] = useState(false);
+  const dialogRef = useRef(null);
+  const [routeError, setRouteError] = useState("");
   const [mode, setMode] = useState("auto");
   const [loading, setLoading] = useState(false);
   const latitude = Number(data.latitude);
@@ -1447,6 +1448,7 @@ function EventDirections({ data, currentLocation, onRequestDirections }) {
     Math.abs(latitude) <= 90 &&
     Math.abs(longitude) <= 180;
   const submit = async () => {
+    setRouteError("");
     setLoading(true);
     try {
       await onRequestDirections({
@@ -1454,9 +1456,9 @@ function EventDirections({ data, currentLocation, onRequestDirections }) {
         title: data.title,
         mode,
       });
-      setOpen(false);
+      dialogRef.current?.close();
     } catch (error) {
-      message.error(error.message || "Unable to calculate route");
+      setRouteError(error.message || "Unable to calculate route");
     } finally {
       setLoading(false);
     }
@@ -1467,19 +1469,54 @@ function EventDirections({ data, currentLocation, onRequestDirections }) {
         type="button"
         className="sw-event-directions-button"
         disabled={!valid || !onRequestDirections}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setRouteError("");
+          dialogRef.current?.showModal();
+        }}
       >
         <i className="bi bi-sign-turn-right" /> Directions
       </button>
-      <Modal
-        open={open}
-        onCancel={() => !loading && setOpen(false)}
-        footer={null}
-        centered
-        title="Get directions"
-        width={360}
-        mask={{ closable: !loading }}
+      <dialog
+        ref={dialogRef}
+        aria-labelledby="sw-directions-title"
+        className="sw-native-directions-dialog"
+        onCancel={(event) => {
+          if (loading) event.preventDefault();
+        }}
+        style={{
+          position: "fixed",
+          inset: 0,
+          margin: "auto",
+          width: "min(360px, calc(100% - 32px))",
+          maxHeight: "calc(100dvh - 32px)",
+          overflowY: "auto",
+          boxSizing: "border-box",
+          border: 0,
+          borderRadius: 12,
+          padding: 20,
+          background: "#fff",
+          color: "#0b1736",
+          boxShadow: "0 12px 40px rgba(0,0,0,.22)",
+        }}
       >
+        <style>{`.sw-native-directions-dialog::backdrop { background: rgba(0,0,0,.45); }`}</style>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            marginBottom: 12,
+          }}
+        >
+          <strong id="sw-directions-title">Get directions</strong>
+          <Button
+            type="text"
+            icon={<CloseOutlined />}
+            aria-label="Close directions"
+            disabled={loading}
+            onClick={() => dialogRef.current?.close()}
+          />
+        </div>
         <div className="sw-directions-point">
           <i className="bi bi-crosshair" />
           <div>
@@ -1498,7 +1535,10 @@ function EventDirections({ data, currentLocation, onRequestDirections }) {
             <small>{data.address || `${latitude}, ${longitude}`}</small>
           </div>
         </div>
-        <div className="sw-directions-modes">
+        <div
+          className="sw-directions-modes"
+          style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}
+        >
           {DIRECTION_MODES.map((item) => (
             <button
               key={item.value}
@@ -1516,13 +1556,22 @@ function EventDirections({ data, currentLocation, onRequestDirections }) {
         <Button
           block
           type="primary"
+          size="large"
+          icon={<SendOutlined />}
           loading={loading}
           disabled={!valid}
           onClick={submit}
+          className="sw-directions-go-button"
+          aria-label="Calculate and display route"
         >
-          Show route on map
+          Go
         </Button>
-      </Modal>
+        {routeError && (
+          <p role="alert" style={{ color: "#dc2626", marginTop: 10 }}>
+            {routeError}
+          </p>
+        )}
+      </dialog>
     </>
   );
 }
