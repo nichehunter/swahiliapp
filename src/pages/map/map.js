@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 /* eslint-disable react-hooks/exhaustive-deps */
 "use client";
 
@@ -23,6 +24,9 @@ import {
 import { loadDictionaryParent } from "@/services/config/dictinaryService";
 import {
   loadEventMap,
+  loadEventMapList,
+  loadNearbyEvents,
+  loadEventFeed,
   loadEventShared,
   loadNavigationEventMap,
 } from "@/services/gateway/eventService";
@@ -102,8 +106,10 @@ export default function MapExperience({
 
   const [mapCenter, setMapCenter] = useState(DAR_ES_SALAAM);
 
-  const [mapInitializing, setMapInitializing] = useState(true);
-
+  const [mapItems, setMapItems] = useState([]);
+  const [mapLoading, setMapLoading] = useState(false);
+  const [submittedSearch, setSubmittedSearch] = useState("");
+  const drawerRequest = useRef(null);
   const [locations, setLocations] = useState([]);
 
   const [locationsLoading, setLocationsLoading] = useState(false);
@@ -111,7 +117,7 @@ export default function MapExperience({
   const [locationsPagination, setLocationsPagination] = useState({
     totalCount: 0,
     count: 0,
-    limit: 500,
+    limit: 30,
     offset: 0,
     hasMore: false,
   });
@@ -157,10 +163,6 @@ export default function MapExperience({
 
   useEffect(() => {
     if (!navigator.geolocation) {
-      setTimeout(() => {
-        setMapInitializing(false);
-      }, 0);
-
       if (!sharedModeActive) {
         setTimeout(() => {
           setMapCenter(DAR_ES_SALAAM);
@@ -179,16 +181,12 @@ export default function MapExperience({
         if (!sharedModeActive) {
           setMapCenter(coords);
         }
-
-        setMapInitializing(false);
       },
 
       () => {
         if (!sharedModeActive) {
           setMapCenter(DAR_ES_SALAAM);
         }
-
-        setMapInitializing(false);
       },
 
       {
@@ -263,88 +261,43 @@ export default function MapExperience({
   }, [sharedModeActive, sharedEventSlug]);
 
   useEffect(() => {
-    if (sharedModeActive) {
-      return;
-    }
-
-    if (navigationDrawerOpen) {
-      return;
-    }
-
-    if (markerMove) {
-      return;
-    }
-
-    if (!mapViewport.bbox || !mapViewport.zoom) {
-      return;
-    }
-
-    const fetchLocations = async () => {
-      const isFilterChange =
-        index !== undefined ||
-        drawerCategory !== undefined ||
-        subcategoryId !== undefined;
-
-      const shouldShowLoading = !hasLoadedLocations || isFilterChange;
-
-      if (shouldShowLoading && locations.length === 0) {
-        setLocationsLoading(true);
-      }
-
+    if (sharedModeActive || !mapViewport.bbox || route) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setMapLoading(true);
       try {
         const response = await loadEventMap({
-          bbox: mapViewport.bbox,
-          zoom: mapViewport.zoom,
-          search,
+          ...mapViewport,
+          search: submittedSearch,
           categoryId: drawerCategory?.id,
           subcategoryId,
-          offset: 0,
-          limit: 500,
+          signal: controller.signal,
         });
-
-        setLocations(response?.results || []);
-
-        setHasLoadedLocations(true);
-
-        setLocationsPagination({
-          totalCount: response?.total_count || 0,
-          count: response?.count || 0,
-          limit: response?.limit || 50,
-          offset: response?.offset || 0,
-          hasMore: response?.has_more || false,
-        });
+        if (!controller.signal.aborted) setMapItems(response?.results || []);
       } catch (error) {
-        const responseData = error?.response?.data;
-
-        let errorMessage = "Something went wrong. Please try again.";
-
-        if (typeof responseData === "string") {
-          errorMessage = responseData;
-        } else if (responseData?.error) {
-          errorMessage = responseData.error;
-        } else if (responseData?.detail) {
-          errorMessage = responseData.detail;
-        } else if (responseData?.message) {
-          errorMessage = responseData.message;
-        } else if (responseData && typeof responseData === "object") {
-          const firstKey = Object.keys(responseData)[0];
-          const firstError = responseData[firstKey];
-
-          if (Array.isArray(firstError)) {
-            errorMessage = `${firstError[0]}`;
-          }
-        }
-
-        notify.error("Failed to load locations", errorMessage);
+        if (!controller.signal.aborted)
+          notify.error(
+            "Map loading failed",
+            error?.response?.data?.detail || "Please try again.",
+          );
       } finally {
-        if (shouldShowLoading) {
-          setLocationsLoading(false);
-        }
+        if (!controller.signal.aborted) setMapLoading(false);
       }
+    }, 350);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+      setMapLoading(false);
     };
-
-    fetchLocations();
-  }, [mapViewport, index, drawerCategory, subcategoryId, sharedModeActive]);
+  }, [
+    mapViewport,
+    submittedSearch,
+    drawerCategory,
+    subcategoryId,
+    sharedModeActive,
+    route,
+    index,
+  ]);
 
   useEffect(() => {
     const fetchSubCategories = async () => {
@@ -392,91 +345,105 @@ export default function MapExperience({
     fetchSubCategories();
   }, [drawerCategory]);
 
+  const fetchDrawerPage = async (offset, cursor, signal) => {
+    const common = { limit: 30, offset, search: submittedSearch, signal };
+    if (categoryDrawerOpen)
+      return loadEventMapList({
+        ...common,
+        categoryId: drawerCategory?.id,
+        subcategoryId,
+      });
+    const key = activeNavigation?.key;
+    if (key === "nearby") {
+      if (!currentLocation) return { results: [], has_more: false };
+      return loadNearbyEvents({
+        ...common,
+        latitude: currentLocation[0],
+        longitude: currentLocation[1],
+        radius: Number(filterValues.distance) || 10,
+      });
+    }
+    if (key === "events") return loadEventFeed({ ...common, cursor });
+    if (key === "recent" && !recentEventIdsString)
+      return { results: [], has_more: false };
+    if (key === "bookmarks" && !isAuthenticated)
+      return { results: [], has_more: false };
+    return loadNavigationEventMap({
+      ...common,
+      bookmarked_only: key === "bookmarks" ? true : undefined,
+      user_id: isAuthenticated ? user?.id : undefined,
+      is_featured: key === "featured" ? true : undefined,
+      is_trending: key === "trending" ? true : undefined,
+      entity_ids: key === "recent" ? recentEventIdsString : undefined,
+    });
+  };
+
+  const applyDrawerPage = (response, offset, append) => {
+    const rows = response.results || [];
+    setLocations((previous) =>
+      append
+        ? [
+            ...new Map(
+              [...previous, ...rows].map((row) => [row.entity_id, row]),
+            ).values(),
+          ]
+        : rows,
+    );
+    setLocationsPagination({
+      totalCount: response.total_count ?? null,
+      count: rows.length,
+      limit: 30,
+      offset,
+      hasMore: !!response.has_more,
+      cursor: response.next_cursor,
+    });
+  };
+
   useEffect(() => {
-    if (!navigationDrawerOpen) {
+    if (sharedModeActive || (!categoryDrawerOpen && !navigationDrawerOpen))
       return;
-    }
-
-    if (!activeNavigation) {
-      return;
-    }
-
-    if (activeNavigation?.key === "bookmarks" && !isAuthenticated) {
-      setTimeout(() => {
-        notify.error("Error", "You must be authenticated to view bookmarks.");
-        setNavigationDrawerOpen(false);
-        setIndex((prev) => prev + 1);
-      }, 0);
-      return;
-    }
-
-    setTimeout(() => {
-      setLocations([]);
-    }, 0);
-
-    const fetchLocations = async () => {
-      setLocationsLoading(true);
-
-      try {
-        const response = await loadNavigationEventMap({
-          search,
-          bookmarked_only:
-            activeNavigation?.key === "bookmarks" ? true : undefined,
-          user_id: isAuthenticated ? user?.id : undefined,
-          is_featured: activeNavigation?.key === "featured" ? true : undefined,
-          is_trending: activeNavigation?.key === "trending" ? true : undefined,
-          entity_ids:
-            activeNavigation?.key === "recent"
-              ? recentEventIdsString
-              : undefined,
-          offset: 0,
-          limit: 500,
-        });
-
-        setLocations(response?.results || []);
-
-        setHasLoadedLocations(true);
-
-        setLocationsPagination({
-          totalCount: response?.total_count || 0,
-          count: response?.count || 0,
-          limit: response?.limit || 50,
-          offset: response?.offset || 0,
-          hasMore: response?.has_more || false,
-        });
-      } catch (error) {
-        const responseData = error?.response?.data;
-
-        let errorMessage = "Something went wrong. Please try again.";
-
-        if (typeof responseData === "string") {
-          errorMessage = responseData;
-        } else if (responseData?.error) {
-          errorMessage = responseData.error;
-        } else if (responseData?.detail) {
-          errorMessage = responseData.detail;
-        } else if (responseData?.message) {
-          errorMessage = responseData.message;
-        } else if (responseData && typeof responseData === "object") {
-          const firstKey = Object.keys(responseData)[0];
-          const firstError = responseData[firstKey];
-
-          if (Array.isArray(firstError)) {
-            errorMessage = `${firstError[0]}`;
-          }
-        }
-
-        notify.error("Failed to load locations", errorMessage);
-      } finally {
-        setLocationsLoading(false);
-      }
+    const controller = new AbortController();
+    drawerRequest.current?.abort();
+    drawerRequest.current = controller;
+    setLocations([]);
+    setLocationsLoading(true);
+    setLoadingMoreLocations(false);
+    fetchDrawerPage(0, null, controller.signal)
+      .then((response) => {
+        if (!controller.signal.aborted) applyDrawerPage(response, 0, false);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted)
+          notify.error(
+            "Failed to load events",
+            error?.response?.data?.detail || "Please try again.",
+          );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLocationsLoading(false);
+      });
+    return () => {
+      drawerRequest.current?.abort();
     };
-
-    fetchLocations();
-  }, [navigationDrawerOpen, activeNavigation, index]);
+  }, [
+    categoryDrawerOpen,
+    navigationDrawerOpen,
+    activeNavigation,
+    drawerCategory,
+    subcategoryId,
+    submittedSearch,
+    index,
+    currentLocation,
+    isAuthenticated,
+    user?.id,
+    recentEventIdsString,
+    filterValues.distance,
+    sharedModeActive,
+  ]);
 
   const handleCategoryChange = (category) => {
-    setActiveCategory(category);
+    setActiveCategory(category.id);
+    setSubcategoryId(null);
     setDrawerCategory(category);
     setCategoryDrawerOpen(true);
     setNavigationDrawerOpen(false);
@@ -484,6 +451,18 @@ export default function MapExperience({
   };
 
   const handleNavigationDrawerChange = (item) => {
+    if (typeof item === "string") item = { key: item, label: item };
+    if (item.key === "bookmarks" && !isAuthenticated) {
+      setAuthModalOpen(true);
+      return;
+    }
+    if (item.key === "nearby" && !currentLocation) {
+      notify.error(
+        "Location required",
+        "Enable location access to discover nearby events.",
+      );
+      return;
+    }
     setActiveCategory(null);
     setDrawerCategory(null);
     setCategoryDrawerOpen(false);
@@ -523,58 +502,28 @@ export default function MapExperience({
   const loadMoreLocations = async () => {
     if (
       loadingMoreLocations ||
+      locationsLoading ||
       !locationsPagination.hasMore ||
-      !mapViewport.bbox ||
-      !mapViewport.zoom ||
       sharedModeActive
-    ) {
+    )
       return;
-    }
-
+    const controller = new AbortController();
+    drawerRequest.current?.abort();
+    drawerRequest.current = controller;
     setLoadingMoreLocations(true);
-
+    const offset = locationsPagination.offset + locationsPagination.count;
     try {
-      const nextOffset = locationsPagination.offset + locationsPagination.count;
-
-      const response = await loadEventMap({
-        bbox: mapViewport.bbox,
-        zoom: mapViewport.zoom,
-        search,
-        categoryId: drawerCategory?.id,
-        subcategoryId,
-        limit: locationsPagination.limit,
-        offset: nextOffset,
-      });
-
-      const newLocations = response?.results || [];
-
-      setLocations((previous) => [...previous, ...newLocations]);
-
-      setLocationsPagination({
-        totalCount: response?.total_count || 0,
-        count: response?.count || 0,
-        limit: response?.limit || locationsPagination.limit,
-        offset: response?.offset ?? nextOffset,
-        hasMore: response?.has_more || false,
-      });
+      const response = await fetchDrawerPage(
+        offset,
+        locationsPagination.cursor,
+        controller.signal,
+      );
+      if (!controller.signal.aborted) applyDrawerPage(response, offset, true);
     } catch (error) {
-      const responseData = error?.response?.data;
-
-      let errorMessage = "Something went wrong. Please try again.";
-
-      if (typeof responseData === "string") {
-        errorMessage = responseData;
-      } else if (responseData?.error) {
-        errorMessage = responseData.error;
-      } else if (responseData?.detail) {
-        errorMessage = responseData.detail;
-      } else if (responseData?.message) {
-        errorMessage = responseData.message;
-      }
-
-      notify.error("Failed to load locations", errorMessage);
+      if (!controller.signal.aborted)
+        notify.error("Failed to load events", "Please try again.");
     } finally {
-      setLoadingMoreLocations(false);
+      if (!controller.signal.aborted) setLoadingMoreLocations(false);
     }
   };
 
@@ -601,6 +550,7 @@ export default function MapExperience({
       setSharedEvent(null);
 
       setSearch("");
+      setSubmittedSearch("");
 
       setDrawerCategory(null);
 
@@ -621,7 +571,7 @@ export default function MapExperience({
       setLocationsPagination({
         totalCount: 0,
         count: 0,
-        limit: 500,
+        limit: 30,
         offset: 0,
         hasMore: false,
       });
@@ -640,6 +590,7 @@ export default function MapExperience({
 
   const handleSearchClear = () => {
     setSearch("");
+    setSubmittedSearch("");
     setMarkerMove(false);
 
     setHasLoadedLocations(false);
@@ -647,7 +598,8 @@ export default function MapExperience({
     setIndex((previous) => previous + 1);
   };
 
-  const handleSearch = () => {
+  const handleSearch = (value = search) => {
+    setSubmittedSearch(value.trim());
     setHasLoadedLocations(false);
     setMarkerMove(false);
 
@@ -655,8 +607,11 @@ export default function MapExperience({
   };
 
   const handleBrandClick = () => {
+    handleCategoryDrawerClose();
+    handleNavigationDrawerClose();
     setActiveCategory(null);
     setSearch("");
+    setSubmittedSearch("");
   };
 
   const handleViewportChange = (nextViewport) => {
@@ -676,12 +631,9 @@ export default function MapExperience({
     ? sharedEvent
       ? [sharedEvent]
       : []
-    : locations;
+    : mapItems;
 
-  const showMapLoading =
-    sharedEventLoading ||
-    mapInitializing ||
-    (locationsLoading && !loadingDetails && !sharedModeActive && !route);
+  const showMapLoading = !route && (sharedEventLoading || mapLoading);
 
   return (
     <div className="sw-map-page">
@@ -702,33 +654,31 @@ export default function MapExperience({
         onViewportChange={handleViewportChange}
       />
 
-      {showMapLoading && (
-        <div className="sw-map-loading-overlay">
-          <div className="sw-map-loader">
-            <div className="sw-loader-ring">
-              <div className="sw-loader-inner">
-                <span className="sw-loader-dot" />
-              </div>
-            </div>
-
-            <strong>
-              {sharedEventLoading
-                ? "Loading event"
-                : mapInitializing
-                  ? "Finding your location"
-                  : "Discovering places"}
-            </strong>
-
-            <span>
-              {sharedEventLoading
-                ? "Preparing this place for you..."
-                : mapInitializing
-                  ? "Preparing the map around you..."
-                  : "Finding amazing places around you..."}
-            </span>
+      <div
+        className={`sw-map-discovery-loader${showMapLoading ? " is-loading" : ""}`}
+        role="status"
+        aria-live="polite"
+        aria-hidden={!showMapLoading}
+      >
+        <div className="sw-discovery-loader-animation" aria-hidden="true">
+          <span className="sw-discovery-loader-pulse" />
+          <span className="sw-discovery-loader-pulse second" />
+          <span className="sw-discovery-loader-ring" />
+          <div className="sw-discovery-loader-icon">
+            <i className="bi bi-geo-alt-fill" />
           </div>
         </div>
-      )}
+        <div className="sw-discovery-loader-content">
+          <strong>
+            {sharedEventLoading ? "Loading event" : "Discovering events"}
+          </strong>
+          <span>
+            {sharedEventLoading
+              ? "Preparing event details"
+              : "Finding places around you"}
+          </span>
+        </div>
+      </div>
 
       <MapHeader
         search={search}
@@ -773,13 +723,11 @@ export default function MapExperience({
         setSubcategoryId={setSubcategoryId}
         subcategoriesLoading={subcategoriesLoading}
         onClose={handleCategoryDrawerClose}
-        onPlaceSelect={(place) => {
-          setSelectedPlace(place);
-        }}
+        onPlaceSelect={handlePlaceSelect}
         hoveredPlace={hoveredPlace}
         onPlaceHover={(place) => {
           setHoveredPlace(place);
-          setMarkerMove(true);
+          setMarkerMove(Boolean(place));
         }}
         search={search}
         onSearchChange={setSearch}
@@ -796,9 +744,7 @@ export default function MapExperience({
         loadingMore={loadingMoreLocations}
         onLoadMore={loadMoreLocations}
         onClose={handleNavigationDrawerClose}
-        onPlaceSelect={(place) => {
-          setSelectedPlace(place);
-        }}
+        onPlaceSelect={handlePlaceSelect}
         hoveredPlace={hoveredPlace}
         onPlaceHover={setHoveredPlace}
         search={search}

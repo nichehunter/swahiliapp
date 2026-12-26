@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   MapContainer,
   TileLayer,
-  useMapEvents,
   useMap,
   Polyline,
   CircleMarker,
@@ -265,30 +264,24 @@ function MapViewMemory({
   return null;
 }
 function MapViewportListener({ onViewportChange }) {
-  const lastViewportRef = useRef(null);
-  useMapEvents({
-    moveend(event) {
-      const map = event.target;
-      const center = map.getCenter();
-      const bounds = map.getBounds();
-      const bbox = [
-        bounds.getWest(),
-        bounds.getSouth(),
-        bounds.getEast(),
-        bounds.getNorth(),
-      ].join(",");
+  const map = useMap();
+  const callback = useRef(onViewportChange);
+  useEffect(() => {
+    callback.current = onViewportChange;
+  }, [onViewportChange]);
+  useEffect(() => {
+    let previous = "";
+    const publish = () => {
+      const bbox = map.getBounds().toBBoxString();
       const zoom = map.getZoom();
-      const previous = lastViewportRef.current;
-      if (
-        previous &&
-        map.distance([previous.lat, previous.lng], [center.lat, center.lng]) <
-          500 &&
-        previous.zoom === zoom
-      )
-        return;
-      lastViewportRef.current = { lat: center.lat, lng: center.lng, zoom };
-      onViewportChange?.({ zoom, bbox });
-    },
-  });
+      const key = `${zoom}:${bbox}`;
+      if (key === previous) return;
+      previous = key;
+      callback.current?.({ zoom, bbox });
+    };
+    map.on("moveend resize", publish);
+    publish();
+    return () => map.off("moveend resize", publish);
+  }, [map]);
   return null;
 }

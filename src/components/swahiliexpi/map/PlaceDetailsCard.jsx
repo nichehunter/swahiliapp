@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/purity */
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -30,10 +31,7 @@ import {
 import { Image, Skeleton, Modal, message, Input, Button, Rate } from "antd";
 import "@/styles/map/detailscard.css";
 
-import {
-  loadEventDetail,
-  loadEventFullData,
-} from "@/services/gateway/eventService";
+import { loadEventFullData } from "@/services/gateway/eventService";
 import { PlaceImageGallery } from "./PlaceImageGallery";
 import { useAuthStore } from "@/stores/authStore";
 import {
@@ -237,6 +235,7 @@ export default function PlaceDetailsCard({
     }
 
     let cancelled = false;
+    const controller = new AbortController();
 
     const fetchDetails = async () => {
       setLoadingDetails(true);
@@ -249,6 +248,7 @@ export default function PlaceDetailsCard({
         const response = await loadEventFullData({
           dataId: place.entity_id,
           userId: user ? user.id : null,
+          signal: controller.signal,
         });
 
         if (!cancelled) {
@@ -270,9 +270,10 @@ export default function PlaceDetailsCard({
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, place, index]);
+  }, [open, place?.entity_id, index, user?.id]);
 
   useEffect(() => {
     setTimeout(() => {
@@ -284,7 +285,6 @@ export default function PlaceDetailsCard({
   }, [data]);
 
   if (!open || !place) {
-    setTimeout(() => setData(null), 0);
     return null;
   }
 
@@ -546,9 +546,9 @@ function LoadingDetails({ onClose }) {
         </div>
 
         <div className="sw-place-details-loading-tabs">
-          <Skeleton.Input active size="small" />
-          <Skeleton.Input active size="small" />
-          <Skeleton.Input active size="small" />
+          {[1, 2, 3, 4, 5].map((item) => (
+            <Skeleton.Input key={item} active size="small" />
+          ))}
         </div>
 
         <DetailSkeleton />
@@ -812,6 +812,7 @@ function LoadedDetails({
           AMENITIES
       ===================================================== */}
 
+      <EventPublicSummary data={data} />
       <div className="sw-place-amenities-wrapper">
         {amenities.length > 0 ? (
           <div className="sw-place-amenities" aria-label="Amenities">
@@ -849,6 +850,22 @@ function LoadedDetails({
 
         <button
           type="button"
+          className={activeTab === "schedule" ? "active" : ""}
+          onClick={() => setActiveTab("schedule")}
+        >
+          Schedule
+        </button>
+
+        <button
+          type="button"
+          className={activeTab === "pricing" ? "active" : ""}
+          onClick={() => setActiveTab("pricing")}
+        >
+          Pricing
+        </button>
+
+        <button
+          type="button"
           className={activeTab === "reviews" ? "active" : ""}
           onClick={() => setActiveTab("reviews")}
         >
@@ -876,6 +893,10 @@ function LoadedDetails({
       <div className="sw-place-details-content">
         {activeTab === "overview" && <OverviewContent data={data} />}
 
+        {activeTab === "schedule" && <EventScheduleInformation data={data} />}
+
+        {activeTab === "pricing" && <EventAdmission data={data} />}
+
         {activeTab === "reviews" && <ReviewsContent data={data} />}
 
         {activeTab === "about" && <AboutContent data={data} />}
@@ -892,56 +913,12 @@ function OverviewContent({ data }) {
   const hasLocation =
     data.address || data.latitude != null || data.longitude != null;
 
-  const hasDate = data.start_date || data.end_date;
-
   const hasOwner = data.owner_name || data.owner_id;
 
   const hasDescription = Boolean(data.short_description || data.description);
 
   return (
     <div className="sw-place-overview">
-      {/* EVENT INFORMATION */}
-
-      {hasDate && (
-        <section className="sw-place-section">
-          <h3>Event information</h3>
-
-          <div className="sw-place-info-grid">
-            {data.start_date && (
-              <div className="sw-place-info-item">
-                <div className="sw-place-info-icon">
-                  <CalendarOutlined />
-                </div>
-
-                <div>
-                  <span>Starts</span>
-
-                  <strong>{formatDate(data.start_date)}</strong>
-
-                  <small>{formatTime(data.start_date)}</small>
-                </div>
-              </div>
-            )}
-
-            {data.end_date && (
-              <div className="sw-place-info-item">
-                <div className="sw-place-info-icon">
-                  <ClockCircleOutlined />
-                </div>
-
-                <div>
-                  <span>Ends</span>
-
-                  <strong>{formatDate(data.end_date)}</strong>
-
-                  <small>{formatTime(data.end_date)}</small>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
       {/* LOCATION */}
 
       {hasLocation && (
@@ -1031,8 +1008,7 @@ function OverviewContent({ data }) {
         </section>
       )}
 
-      {!hasDate &&
-        !hasLocation &&
+      {!hasLocation &&
         !hasDescription &&
         !hasOwner &&
         !data.phone &&
@@ -1573,5 +1549,158 @@ function EventDirections({ data, currentLocation, onRequestDirections }) {
         )}
       </dialog>
     </>
+  );
+}
+
+function eventStatus(data) {
+  return (
+    {
+      15: ["Upcoming", "upcoming"],
+      16: ["Ongoing", "ongoing"],
+      17: ["Expired", "expired"],
+    }[Number(data.event_status_id)] || [
+      data.event_status_name || "Status unavailable",
+      "unknown",
+    ]
+  );
+}
+function eventPricing(data) {
+  const pricing = data.pricing || data;
+  const prices = (Array.isArray(pricing.prices) ? pricing.prices : []).filter(
+    (p) => p.is_active !== false,
+  );
+  const amounts = prices
+    .map((p) => p.amount)
+    .filter((v) => v != null && v !== "" && Number.isFinite(Number(v)))
+    .map(Number);
+  const min =
+    pricing.min_price ?? (amounts.length ? Math.min(...amounts) : null);
+  const max =
+    pricing.max_price ?? (amounts.length ? Math.max(...amounts) : null);
+  const money = (value) =>
+    `${pricing.currency || ""} ${Number(value).toLocaleString("en-GB", { maximumFractionDigits: 2 })}`.trim();
+  const label =
+    pricing.pricing_mode === "free"
+      ? "Free admission"
+      : min == null
+        ? "Pricing not available"
+        : max != null && Number(min) !== Number(max)
+          ? `${money(min)} – ${money(max)}`
+          : money(min);
+  return { pricing, prices, money, label };
+}
+function EventPublicSummary({ data }) {
+  const [status, tone] = eventStatus(data);
+  return (
+    <div className="sw-event-public-summary">
+      <span className={`sw-event-status ${tone}`}>
+        <ClockCircleOutlined /> {status}
+      </span>
+      <strong>{eventPricing(data).label}</strong>
+    </div>
+  );
+}
+function EventScheduleInformation({ data }) {
+  const type = data.schedule_type;
+  const recurring = type === "recurring" || type === "irregular";
+  const now = Date.now();
+  const occurrences = [
+    data.current_occurrence,
+    data.next_occurrence,
+    ...(Array.isArray(data.occurrences) ? data.occurrences : []),
+  ]
+    .filter(
+      (o) =>
+        o &&
+        (!o.status || o.status === "scheduled") &&
+        Date.parse(o.end_datetime) > now &&
+        Number.isFinite(Date.parse(o.start_datetime)),
+    )
+    .sort(
+      (a, b) => Date.parse(a.start_datetime) - Date.parse(b.start_datetime),
+    );
+  const current = occurrences.find((o) => Date.parse(o.start_datetime) <= now);
+  const next = occurrences.find((o) => Date.parse(o.start_datetime) > now);
+  const zone = data.timezone || "Africa/Nairobi";
+  const date = (value) => {
+    if (!value || !Number.isFinite(Date.parse(value))) return null;
+    try {
+      return new Intl.DateTimeFormat("en-GB", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: zone,
+      }).format(new Date(value));
+    } catch {
+      return formatDate(value) + " " + formatTime(value);
+    }
+  };
+  const range = (label, start, end) => (
+    <div className="sw-event-schedule-row">
+      <CalendarOutlined />
+      <div>
+        <strong>{label}</strong>
+        <span>{date(start) || "Not specified"}</span>
+        {end && <small>Ends {date(end)}</small>}
+      </div>
+    </div>
+  );
+  return (
+    <section className="sw-place-section">
+      <h3>Event schedule</h3>
+      <div className="sw-event-schedule-box">
+        <span className="sw-event-schedule-type">
+          {{
+            once: "One-time event",
+            recurring: "Recurring event",
+            irregular: "Multiple dates",
+            permanent: "Permanent experience",
+          }[type] || "Event dates"}
+        </span>
+        {recurring ? (
+          <>
+            {current &&
+              range(
+                "Happening now",
+                current.start_datetime,
+                current.end_datetime,
+              )}
+            {next ? (
+              range("Next occurrence", next.start_datetime, next.end_datetime)
+            ) : (
+              <small>Next occurrence not available.</small>
+            )}
+          </>
+        ) : type === "permanent" && !data.end_date ? (
+          <span>Available on an ongoing basis</span>
+        ) : (
+          range("Event dates", data.start_date, data.end_date)
+        )}
+      </div>
+    </section>
+  );
+}
+function EventAdmission({ data }) {
+  const { pricing, prices, money, label } = eventPricing(data);
+  return (
+    <section className="sw-place-section">
+      <h3>Admission & pricing</h3>
+      <div className="sw-event-admission-box">
+        <strong>{label}</strong>
+        {pricing.pricing_mode !== "free" &&
+          prices.map((price, index) => (
+            <div className="sw-event-admission-row" key={price.id ?? index}>
+              <div>
+                <strong>{price.name}</strong>
+                {price.description && <small>{price.description}</small>}
+              </div>
+              <b>
+                {price.amount != null && price.amount !== ""
+                  ? money(price.amount)
+                  : "Not specified"}
+              </b>
+            </div>
+          ))}
+      </div>
+    </section>
   );
 }

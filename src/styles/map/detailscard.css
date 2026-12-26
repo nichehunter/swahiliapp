@@ -187,3 +187,152 @@
   box-shadow: none;
   cursor: not-allowed;
 }
+
+/* Append to styles/map/detailscard.css */
+.sw-event-public-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 18px;
+  border-top: 1px solid #e5e7eb;
+  color: #0b1736;
+  font-size: 13px;
+}
+.sw-event-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 20px;
+  padding: 5px 10px;
+  background: #f1f5f9;
+  color: #475569;
+  font-weight: 600;
+}
+.sw-event-status.upcoming {
+  background: #eaf5ff;
+  color: #0077b6;
+}
+.sw-event-status.ongoing {
+  background: #e8f7ee;
+  color: #15803d;
+}
+.sw-event-status.expired {
+  background: #f1f5f9;
+  color: #64748b;
+}
+.sw-event-schedule-box,
+.sw-event-admission-box {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  color: #0b1736;
+}
+.sw-event-schedule-type {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0077b6;
+}
+.sw-event-schedule-row,
+.sw-event-admission-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.sw-event-schedule-row > .anticon {
+  color: #ff7a00;
+  margin-top: 3px;
+}
+.sw-event-schedule-row > div,
+.sw-event-admission-row > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.sw-event-schedule-box small,
+.sw-event-admission-box small {
+  color: #64748b;
+  font-size: 12px;
+}
+.sw-event-admission-row {
+  justify-content: space-between;
+  border-top: 1px solid #e5e7eb;
+  padding-top: 12px;
+}
+.sw-event-admission-row b {
+  white-space: nowrap;
+  color: #0077b6;
+}
+/* ==========================================
+   EVENT DETAILS - FIVE TABS
+   ========================================== */
+
+.sw-place-details-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+
+  width: 100%;
+  min-width: 0;
+
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  -webkit-overflow-scrolling: touch;
+}
+
+.sw-place-details-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.sw-place-details-tabs > button {
+  flex: 1 0 auto;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 4px;
+  padding: 12px 8px;
+
+  font-size: 12px;
+  font-weight: 500;
+
+  white-space: nowrap;
+
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.sw-place-details-tabs > button.active {
+  color: #ff7a00;
+  font-weight: 600;
+}
+
+.sw-place-details-tabs .sw-place-tab-count {
+  font-size: 10px;
+}
+
+.sw-place-details-loading-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sw-place-details-loading-tabs .ant-skeleton,
+.sw-place-details-loading-tabs .ant-skeleton-input {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+@media (max-width: 480px) {
+  .sw-place-details-tabs > button {
+    padding: 12px 6px;
+    font-size: 11px;
+  }
+}
